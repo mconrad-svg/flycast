@@ -83,7 +83,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
       <ul>
         <li>Hold it in your casting hand like a cork grip, top of the phone pointing up the imaginary rod, thumb on top. Screen facing sideways works best.</li>
         <li>Use a case with a wrist strap or a lanyard, and practise with clear space around you. A dropped phone flies further than a fly.</li>
-        <li>Turn off silent mode so you hear the cues, and lock the screen in portrait.</li>
+        <li>Turn up the volume and lock the screen in portrait. No sound? Tap Sound off, then Sound on: you should hear a ding. If not, flip the ringer switch off silent.</li>
         <li>Each stroke is scored on five things. <b>Stop</b>: where the rod stopped on the clock face (aim for 1:00 back, 10:00 to 10:30 forward). <b>Arc</b>: degrees the rod swept against the arc that suits your speed. <b>Power</b>: when peak speed came, late is good. <b>Crisp</b>: how fast the rod went from peak speed to stopped. <b>Pause</b>: how long you waited against how long the line needed to straighten.</li>
         <li>Clicks mark each stop (higher pitch means a better stroke). A ding means the line has straightened: start the next stroke then. A crack means you went too early.</li>
       </ul>
@@ -119,8 +119,15 @@ const persist=()=>store.set({best:S.best,total:S.total,scale:S.scale,sound:S.sou
 
 /* ---------- audio ---------- */
 let ac=null;
-function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();return ac}
-function tone(f,dur,type,vol,when,slide){if(!S.sound||!ac)return;const t=ac.currentTime+(when||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.2,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+0.03)}
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){} // play even with the ringer switch on silent
+function audio(){
+  if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(ac&&ac.state!=='running'){ac.resume().catch(()=>{});try{const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0)}catch(e){}}
+  return ac}
+// iOS suspends or interrupts audio after system prompts and app switches: wake it on any touch
+for(const ev of['pointerdown','touchend','click'])document.addEventListener(ev,()=>{if(ac)audio()},true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ac)audio()});
+function tone(f,dur,type,vol,when,slide){if(!S.sound||!ac)return;if(ac.state!=='running')ac.resume().catch(()=>{});const t=ac.currentTime+(when||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.2,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+0.03)}
 function noise(dur,vol,freq,q,when){if(!S.sound||!ac)return;const n=ac.sampleRate*dur|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=q||1;const g=ac.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(ac.destination);s.start(ac.currentTime+(when||0))}
 const sfx={
   stop:q=>tone(380+q*560,0.06,'triangle',0.2),
@@ -541,7 +548,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 $('btnSetup').onclick=()=>{if(M.mode==='motion')showCal();else startPanel()};
 const sndBtn=$('btnSound');
 const syncSnd=()=>{sndBtn.textContent=S.sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',S.sound)};
-sndBtn.onclick=()=>{S.sound=!S.sound;audio();syncSnd();persist()};
+sndBtn.onclick=()=>{S.sound=!S.sound;audio();syncSnd();persist();if(S.sound)sfx.ding()};
 const sc=$('scale');sc.value=S.scale;$('scaleV').textContent=S.scale.toFixed(2)+'×';
 sc.oninput=()=>{S.scale=+sc.value;$('scaleV').textContent=S.scale.toFixed(2)+'×';persist()};
 $('btnReset').onclick=()=>{S.best=0;S.total=0;S.score=0;S.streak=0;S.hits=0;S.casts=0;persist();renderAll()};
