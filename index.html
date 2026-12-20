@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fly casting trainer</title>
+<meta name="claude:search" content="A fly fishing casting practice game that uses an iPhone's motion sensors as the rod grip. Make a backcast, wait for the ding, and cast forward to drop a fly on rising trout in a dawn river scene. Each stroke is scored on stop position, casting arc, smooth acceleration, crisp stop and pause timing. A touch mode lets you drag to cast without sensors.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#12261f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1c17);--ink:light-dark(#12261f,#e9f1ec);--mute:light-dark(#4f6159,#a5b8ae);--card:light-dark(#eef3ef,#16291f);--line:light-dark(#d5ded8,#24392e);--top:#12261f;--chart:#d9f53a;--good:light-dark(#4f8a12,#c7ec3a);--mid:#f0a830;--bad:#ff5f45;--acc:#ff7a3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;cursor:pointer;background:var(--card);color:var(--ink)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--top);color:#fff;display:flex;align-items:center;gap:8px;padding:6px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));padding-top:max(6px,env(safe-area-inset-top))}
+header h1{font:700 26px/1.05 "Barlow Condensed",sans-serif;margin:0;flex:1}
+header button{background:rgba(255,255,255,.12);color:#fff;padding:0 12px}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+#stage{position:relative;height:clamp(250px,50svh,560px);flex:none;background:#f7c59f}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{flex:1;overflow:auto;padding:14px max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+@media(min-width:900px){main{flex-direction:row}#stage{height:auto;flex:1}#hud{flex:none;width:420px;border-left:1px solid var(--line)}}
+.stats{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}
+.chip{background:var(--acc);color:#1a0d05;font:700 20px "Barlow Condensed",sans-serif;padding:4px 12px;border-radius:999px}
+.stat{color:var(--mute);font-size:15px}.stat b{color:var(--ink);font:700 22px "Barlow Condensed",sans-serif;margin-inline-start:4px}
+.msg{font:700 30px/1.08 "Barlow Condensed",sans-serif;margin:12px 0 4px}
+.msg.hit{color:var(--good)}.msg.miss,.msg.spook{color:var(--bad)}
+.sub{color:var(--mute);margin:0 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+.card{background:var(--card);border-radius:14px;padding:12px 14px}
+.card h3{margin:0;display:flex;justify-content:space-between;align-items:baseline;font:700 19px "Barlow Condensed",sans-serif}
+.card h3 span{font-size:34px;line-height:1}
+.card .pk{color:var(--mute);font-size:14px;margin:0 0 6px}
+.m{display:grid;grid-template-columns:auto 1fr;gap:0 8px;font-size:14px;margin-top:7px}
+.m .k{color:var(--mute)}.m .v{text-align:end;font-weight:600;white-space:nowrap}
+.bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;border-radius:3px}
+.empty{color:var(--mute);font-size:15px;margin:8px 0 0}
+.tip{border-inline-start:4px solid var(--acc);padding:6px 0 6px 12px;margin:14px 0;font-size:16px}
+details{border-top:1px solid var(--line);padding:10px 0}
+summary{font-weight:600;cursor:pointer;min-height:32px}
+details p,details li{color:var(--mute);font-size:15px}
+label{display:flex;justify-content:space-between;font-size:15px;margin-top:8px}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+#ov{position:fixed;inset:0;background:rgba(10,22,18,.82);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+#ov[hidden]{display:none}
+.panel{background:var(--bg);color:var(--ink);border-radius:18px;max-width:440px;width:100%;padding:22px;max-height:100%;overflow:auto}
+.panel h2{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.panel p{margin:0 0 12px}
+.panel .btns{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.primary{background:var(--acc);color:#1a0d05}
+.warn{color:var(--bad);font-weight:600}
+.hold{display:flex;gap:14px;align-items:center;margin:6px 0 12px}
+.hold svg{flex:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fly casting trainer</h1>
+  <button id="btnSetup" type="button">Setup</button>
+  <button id="btnSound" type="button" aria-pressed="true">Sound on</button>
+</header>
+<main>
+  <div id="stage"><canvas id="cv" aria-label="River scene with angler, fly line and rising fish"></canvas></div>
+  <section id="hud">
+    <div class="stats" id="stats"></div>
+    <div class="msg" id="msg">Make a backcast to start</div>
+    <p class="sub" id="sub">Backcast, wait for the ding, then cast forward and stop. Hold still to let the fly land.</p>
+    <div class="cards">
+      <article class="card" id="cardB"></article>
+      <article class="card" id="cardF"></article>
+    </div>
+    <p class="tip" id="tip">Tip: speed up smoothly through the stroke, then stop dead. The ding tells you when the line has straightened.</p>
+    <details>
+      <summary>How to hold the phone</summary>
+      <ul>
+        <li>Hold it in your casting hand like a cork grip, top of the phone pointing up the imaginary rod, thumb on top. Screen facing sideways works best.</li>
+        <li>Use a case with a wrist strap or a lanyard, and practise with clear space around you. A dropped phone flies further than a fly.</li>
+        <li>Turn off silent mode so you hear the cues, and lock the screen in portrait.</li>
+        <li>Each stroke is scored on five things. <b>Stop</b>: where the rod stopped on the clock face (aim for 1:00 back, 10:00 to 10:30 forward). <b>Arc</b>: degrees the rod swept against the arc that suits your speed. <b>Power</b>: when peak speed came, late is good. <b>Crisp</b>: how fast the rod went from peak speed to stopped. <b>Pause</b>: how long you waited against how long the line needed to straighten.</li>
+        <li>Clicks mark each stop (higher pitch means a better stroke). A ding means the line has straightened: start the next stroke then. A crack means you went too early.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Settings</summary>
+      <label for="scale"><span>Distance scale</span><span id="scaleV">1.00×</span></label>
+      <input id="scale" type="range" min="0.5" max="2" step="0.05" value="1">
+      <p>Raise this if your casts land short of where they feel like they should, lower it if every cast flies long.</p>
+      <button id="btnReset" type="button">Reset best and totals</button>
+    </details>
+  </section>
+</main>
+
+<div id="ov">
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+const wrap=a=>((a%360)+540)%360-180;
+const now=()=>performance.now()/1000;
+const R2D=180/Math.PI;
+
+/* ---------- saved data ---------- */
+const store={get(){try{return JSON.parse(localStorage.getItem('flycast.v1'))||{}}catch(e){return{}}},set(o){try{localStorage.setItem('flycast.v1',JSON.stringify(o))}catch(e){}}};
+const saved=store.get();
+const S={score:0,streak:0,hits:0,casts:0,best:saved.best||0,total:saved.total||0,scale:saved.scale||1,sound:saved.sound!==false};
+const persist=()=>store.set({best:S.best,total:S.total,scale:S.scale,sound:S.sound});
+
+/* ---------- audio ---------- */
+let ac=null;
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();return ac}
+function tone(f,dur,type,vol,when,slide){if(!S.sound||!ac)return;const t=ac.currentTime+(when||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.2,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+0.03)}
+function noise(dur,vol,freq,q,when){if(!S.sound||!ac)return;const n=ac.sampleRate*dur|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=q||1;const g=ac.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(ac.destination);s.start(ac.currentTime+(when||0))}
+const sfx={
+  stop:q=>tone(380+q*560,0.06,'triangle',0.2),
+  ding:()=>{tone(1318,0.28,'sine',0.25);tone(1976,0.22,'sine',0.08,0.02)},
+  crack:()=>{noise(0.07,1.2,2600,0.6);noise(0.05,0.6,5200,0.8,0.02)},
+  plop:()=>{noise(0.3,0.7,700,1.2);tone(320,0.16,'sine',0.14,0,0.5)},
+  reel:()=>{for(let i=0;i<18;i++)tone(1700+Math.random()*500,0.022,'square',0.05,0.25+i*0.032)},
+  miss:()=>tone(240,0.3,'sine',0.12,0.25,0.7)
+};
+
+/* ---------- motion input ---------- */
+const M={mode:null,theta:15,omega:0,lastT:0,cal:null,got:false};
+const C={phase:0,buf:[],integ:[0,0,0],held:0,raw0:null};
+// gravity angle in the plane each gyro axis rotates: alpha=z (x,y), beta=x (z,y), gamma=y (x,z)
+const rawAngles=g=>[Math.atan2(g.x,g.y)*R2D,Math.atan2(g.z,g.y)*R2D,Math.atan2(g.x,g.z)*R2D];
+
+function onMotion(e){
+  const g=e.accelerationIncludingGravity,r=e.rotationRate;
+  if(!g||g.x==null)return;
+  M.got=true;
+  const ts=(e.timeStamp||performance.now())/1000;
+  const dt=M.lastT?clamp(ts-M.lastT,0.002,0.05):0.016;M.lastT=ts;
+  const raws=rawAngles(g),rates=r?[r.alpha||0,r.beta||0,r.gamma||0]:[0,0,0];
+  if(C.phase){calFeed(raws,rates,dt);return}
+  const c=M.cal;if(!c)return;
+  const thAcc=c.sign*wrap(raws[c.axis]-c.raw0[c.axis]);
+  const om=c.gsign*rates[c.axis];
+  const mag=Math.hypot(g.x,g.y,g.z);
+  const trust=0.05*clamp(1-Math.abs(mag-9.81)/2.5,0,1)*clamp(1-Math.abs(om)/150,0,1);
+  M.omega=M.omega*0.4+om*0.6;
+  M.theta=(M.theta+om*dt)*(1-trust)+thAcc*trust;
+  feed(now(),M.theta,M.omega);
+}
+function calFeed(raws,rates,dt){
+  if(C.phase===1){
+    C.buf.push(raws);
+    if(C.buf.length>=20){
+      C.raw0=[0,1,2].map(i=>{let s=0,c=0;for(const b of C.buf){s+=Math.sin(b[i]/R2D);c+=Math.cos(b[i]/R2D)}return Math.atan2(s,c)*R2D});
+      C.phase=2;C.integ=[0,0,0];C.held=0;
+      calText('Now slowly tilt the phone forward toward the river, about 45°, and hold it there.',false);
+    }
+  }else if(C.phase===2){
+    for(let i=0;i<3;i++)C.integ[i]+=rates[i]*dt;
+    let ax=0;for(let i=1;i<3;i++)if(Math.abs(C.integ[i])>Math.abs(C.integ[ax]))ax=i;
+    const diff=wrap(raws[ax]-C.raw0[ax]);
+    if(Math.abs(diff)>30&&Math.abs(C.integ[ax])>20){
+      C.held+=dt;
+      if(C.held>0.3){
+        M.cal={axis:ax,raw0:C.raw0,sign:Math.sign(diff),gsign:Math.sign(C.integ[ax])};
+        M.theta=Math.abs(diff);M.omega=0;C.phase=0;
+        tone(880,0.12,'sine',0.2);tone(1320,0.16,'sine',0.2,0.12);
+        closeOv();
+      }
+    }else C.held=0;
+  }
+}
+
+/* touch mode: drag left/right to swing the rod */
+const P={down:false,th:15};
+const xToTh=e=>{const r=cv.getBoundingClientRect();return clamp(((e.clientX-r.left)/r.width-0.45)*190,-85,85)};
+cv.addEventListener('pointerdown',e=>{if(M.mode!=='touch')return;audio();P.down=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}P.th=xToTh(e)});
+cv.addEventListener('pointermove',e=>{if(P.down)P.th=xToTh(e)});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,()=>{P.down=false});
+
+/* ---------- stroke detection ---------- */
+const START=50,CONFIRM=200;
+const D={on:false};
+function feed(t,th,om){
+  if(!D.on){
+    if(Math.abs(om)>START)Object.assign(D,{on:true,dir:Math.sign(om),S:[[t,th,Math.abs(om)]],peak:Math.abs(om),tPeak:t,tStart:t,thStart:th});
+    return;
+  }
+  const s=om*D.dir;D.S.push([t,th,s]);
+  if(s>D.peak){D.peak=s;D.tPeak=t}
+  if(s<Math.max(START*0.8,D.peak*0.22)||t-D.tStart>1.5){
+    D.on=false;
+    if(D.peak>=CONFIRM)onStroke(analyze(D,t,th));
+  }
+}
+function analyze(d,tEnd,thEnd){
+  const dur=Math.max(0.03,tEnd-d.tStart),f=(d.tPeak-d.tStart)/dur;
+  let lumps=0,run=0;
+  for(const[t,,s]of d.S){if(t>=d.tPeak)break;if(s>run)run=s;else if(run>0.3*d.peak&&s<run-0.25*d.peak){lumps++;run=s}}
+  if(M.mode==='touch')lumps=0; // pointer sampling is too uneven to judge hitches
+  const decel=(tEnd-d.tPeak)*1000,arc=Math.abs(thEnd-d.thStart),stop=thEnd;
+  const arcIdeal=clamp(35+d.peak*0.06,45,130),ar=arc/arcIdeal;
+  const zone=d.dir<0?[-50,-18]:[22,55];
+  const sStop=stop<zone[0]?clamp(1-(zone[0]-stop)/25,0,1):stop>zone[1]?clamp(1-(stop-zone[1])/25,0,1):1;
+  const sArc=ar<0.85?clamp((ar-0.5)/0.35,0,1):ar>1.25?clamp(1-(ar-1.25)/0.5,0,1):1;
+  const sAcc=clamp(clamp((f-0.3)/0.3,0,1)-0.3*lumps,0,1);
+  const sCrisp=clamp(1-(decel-80)/170,0,1);
+  return{dir:d.dir,tStart:d.tStart,tEnd,peak:d.peak,f,lumps,decel,arc,arcIdeal,ar,stop,zone,sStop,sArc,sAcc,sCrisp,
+    tail:f<0.42||ar<0.7||lumps>0,w:clamp(8+(1-sCrisp)*30+Math.max(0,ar-1.2)*40,6,46),pause:null,sPause:null};
+}
+function total(st){const p=[[st.sStop,25],[st.sArc,20],[st.sAcc,25],[st.sCrisp,15]];if(st.sPause!=null)p.push([st.sPause,15]);let a=0,b=0;for(const[s,w]of p){a+=s*w;b+=w}return Math.round(a/b*100)}
+
+/* ---------- cast sequence and game ---------- */
+const FISH=[['rainbow trout','#c99aa2'],['brown trout','#a87a3a'],['brook trout','#7d8a4c'],['cutthroat trout','#c08a5a']];
+const G={state:'ready',cast:null,prev:null,back:null,fwd:null,deliverAt:0,dingAt:0,dinged:true,target:null,carry:24,tLand:0,result:null,dist:0,splash:null,hook:null,nextTarget:0};
+const unrollTime=(L,peak)=>(0.25+L*0.014)*clamp(650/peak,0.75,1.35);
+
+function newTarget(){
+  const maxD=Math.min(62,32+S.hits*4),Dft=Math.round(18+Math.random()*(maxD-18));
+  G.target={D:Dft,born:now()};G.carry=clamp(Math.round(Dft*0.8),18,50);renderStats();
+}
+function onStroke(st){
+  const t=st.tEnd;
+  if(G.state==='delivering')return;
+  const p=G.prev;
+  if(p&&p.dir===-st.dir&&p.pause==null&&st.tStart-p.tEnd<4&&G.state==='casting'){
+    const pause=Math.max(0,st.tStart-p.tEnd),r=pause/p.unroll;
+    p.pause=pause;p.r=r;
+    p.sPause=r<0.85?clamp((r-0.5)/0.35,0,1):r>1.35?clamp(1-(r-1.35)/0.85,0,1):1;
+    if(r<0.7){p.crack=true;sfx.crack()}
+    if(r>2)p.collapse=true;
+  }
+  if(G.state!=='casting'){G.state='casting';G.back=null;G.fwd=null;G.result=null;G.splash=null;G.hook=null}
+  st.unroll=unrollTime(G.carry,st.peak);
+  G.cast={d:st.dir,tStop:t,unroll:st.unroll,L:G.carry,w:st.w,tail:st.tail};
+  G.dingAt=t+st.unroll;G.dinged=false;
+  if(st.dir<0)G.back=st;else{G.fwd=st;G.deliverAt=t+Math.max(1.1,st.unroll*1.5)}
+  G.prev=st;
+  sfx.stop(total(st)/100);
+  renderAll();
+}
+function pairedBack(){const f=G.fwd,b=G.back;return b&&f&&b.tEnd<=f.tStart&&f.tStart-b.tEnd<4?b:null}
+function deliver(t){
+  const f=G.fwd,b=pairedBack();
+  const qf=total(f)/100,qb=b?total(b)/100:0.3;
+  let dist=clamp(f.peak/14*S.scale,6,85)*(0.45+0.3*qf+0.25*qb);
+  if(b&&b.crack)dist*=0.85;if(b&&b.collapse)dist*=0.7;
+  dist=Math.round(clamp(dist,5,85));
+  Object.assign(G,{state:'delivering',dist});
+  Object.assign(G.cast,{delivered:true,tDel:t,Lf:dist});
+  G.tLand=Math.max(G.cast.tStop+G.cast.unroll,t+0.45)+0.4;
+  G.cast.tLay=G.tLand-0.4;
+}
+function land(t){
+  G.state='landed';sfx.plop();S.casts++;S.total++;
+  const f=G.fwd,b=pairedBack(),d=G.dist,T=G.target;
+  if(d>S.best)S.best=d;
+  G.splash={x:xFt(d),t};
+  const fault=b&&b.crack?'crack':(f.tail||(b&&b.tail))?'tail':b&&b.collapse?'collapse':f.stop>72?'low':null;
+  const faultMsg={crack:'Cracked the whip on the backcast. The fly snapped and the fish bolted.',tail:'Tailing loop. The fly slapped down and spooked the fish.',collapse:'The backcast fell before you came forward; the line piled up.',low:'The forward stop was too low, so the line crashed onto the water.'};
+  let kind='plain',msg=`Landed at ${d} ft`,sub='';
+  if(T){
+    const err=d-T.D,tol=Math.max(4,T.D*0.12);
+    if(Math.abs(err)<=tol){
+      if(!fault||Math.random()<0.2){
+        const sp=FISH[Math.random()*FISH.length|0],len=Math.round(9+Math.random()*(6+T.D/6));
+        const sc=Math.round((total(f)+(b?total(b):50))/2);
+        S.hits++;S.streak++;const pts=50+sc+S.streak*10;S.score+=pts;
+        kind='hit';msg=`Fish on! A ${len}-inch ${sp[0]}`;sub=`+${pts} points · ${d} ft cast to a rise at ${T.D} ft`;
+        G.hook={t,x:G.splash.x,col:sp[1]};G.target=null;G.nextTarget=t+3.2;sfx.reel();
+      }else{kind='spook';msg='Spooked it';sub=faultMsg[fault];S.streak=0}
+    }else{
+      kind='miss';S.streak=0;sfx.miss();
+      msg=err<0?`Short by ${Math.round(-err)} ft`:`Long by ${Math.round(err)} ft`;
+      sub=err<0?'More line speed: a longer, faster stroke with a crisp stop.':'Ease off a little. The fly landed past the rise and lined the fish.';
+      if(fault)sub+=' '+faultMsg[fault];
+    }
+  }
+  G.result={kind,msg,sub};
+  persist();renderAll();
+}
+function update(t){
+  if(G.state==='casting'){
+    if(!G.dinged&&t>=G.dingAt&&!D.on){G.dinged=true;if(G.prev&&G.prev.pause==null)sfx.ding()}
+    if(G.fwd&&G.prev===G.fwd&&!D.on&&t>=G.deliverAt)deliver(t);
+  }
+  if(G.state==='delivering'&&t>=G.tLand)land(t);
+  if(!G.target&&G.nextTarget&&t>=G.nextTarget){G.nextTarget=0;G.hook=null;newTarget()}
+}
+
+/* ---------- drawing ---------- */
+let W=0,H=0,dpr=1;const L={};const bg=document.createElement('canvas');
+function resize(){
+  const r=cv.getBoundingClientRect();if(!r.width)return;
+  dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;
+  cv.width=W*dpr|0;cv.height=H*dpr|0;
+  L.water=H*0.62;L.bank=Math.max(70,W*0.17);L.ax=L.bank*0.5;L.feet=L.water-3;
+  L.ah=clamp(H*0.24,56,150);L.rod=L.ah*1.35;
+  L.sh=[L.ax+L.ah*0.05,L.feet-L.ah*0.78];
+  L.ref=L.sh[0]+L.ah*0.16+L.rod*Math.sin(40/R2D);L.pxft=(W-L.ref-16)/69;
+  drawBg();
+}
+const xFt=ft=>L.ref+(ft-9)*L.pxft;
+const ro=new ResizeObserver(resize);ro.observe(cv);
+
+function ridge(c,base,amp,col,seed,step){
+  c.beginPath();c.moveTo(0,H);
+  for(let x=0;x<=W+step;x+=step){const y=base-amp*(Math.sin(x*0.006+seed)*0.55+Math.sin(x*0.017+seed*2.3)*0.3+Math.sin(x*0.041+seed*5)*0.15);c.lineTo(x,y)}
+  c.lineTo(W,H);c.closePath();c.fillStyle=col;c.fill();
+}
+function drawBg(){
+  bg.width=cv.width;bg.height=cv.height;const c=bg.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  const w=L.water;
+  let g=c.createLinearGradient(0,0,0,w);g.addColorStop(0,'#5d8fb8');g.addColorStop(0.55,'#c9b8b0');g.addColorStop(1,'#f8c79a');
+  c.fillStyle=g;c.fillRect(0,0,W,w);
+  // low sun
+  const sx=W*0.72,sy=w*0.62;g=c.createRadialGradient(sx,sy,2,sx,sy,W*0.35);g.addColorStop(0,'rgba(255,236,190,.95)');g.addColorStop(0.08,'rgba(255,214,150,.7)');g.addColorStop(1,'rgba(255,200,140,0)');
+  c.fillStyle=g;c.fillRect(0,0,W,w);
+  ridge(c,w*0.6,w*0.16,'#9aa9bb',1.3,10);
+  ridge(c,w*0.76,w*0.12,'#6e8496',4.1,8);
+  // far bank pines
+  c.beginPath();c.moveTo(0,w);let x=0,s=7;
+  while(x<W+20){const h=w*(0.07+((Math.sin(x*12.9898+s)*43758.5453)%1+1)%1*0.09);c.lineTo(x,w-h*0.35);c.lineTo(x+5,w-h);c.lineTo(x+10,w-h*0.35);x+=9}
+  c.lineTo(W,w);c.closePath();c.fillStyle='#24433b';c.fill();
+  c.fillStyle='#1c362f';c.fillRect(0,w-4,W,4);
+  // water
+  g=c.createLinearGradient(0,w,0,H);g.addColorStop(0,'#5e8f9a');g.addColorStop(0.12,'#3b7484');g.addColorStop(1,'#163a46');
+  c.fillStyle=g;c.fillRect(0,w,W,H-w);
+  c.fillStyle='rgba(255,220,170,.35)';
+  for(let i=0;i<26;i++){const yy=w+6+((i*37)%100)/100*(H-w-10),len=10+(i*53)%40,xx=sx-60+((i*91)%120)+(yy-w)*0.2;c.fillRect(xx,yy,len,1.5)}
+  c.fillStyle='rgba(255,255,255,.12)';
+  for(let i=0;i<30;i++){const yy=w+8+((i*61)%100)/100*(H-w-10);c.fillRect(((i*173)%997)/997*W,yy,14+(i*29)%30,1)}
+  // distance markers
+  c.font='600 13px Barlow,system-ui,sans-serif';c.textAlign='center';
+  for(const ft of[20,40,60]){const mx=xFt(ft);if(mx>W-20)continue;
+    c.fillStyle='rgba(255,255,255,.55)';c.fillRect(mx-0.75,w+6,1.5,10);
+    c.fillStyle='rgba(255,255,255,.8)';c.fillText(ft+' ft',mx,w+30)}
+  // near bank
+  c.beginPath();c.moveTo(0,L.feet-6);c.quadraticCurveTo(L.bank*0.7,L.feet-10,L.bank,w+2);c.quadraticCurveTo(L.bank*0.8,H*0.8,L.bank*0.6,H);c.lineTo(0,H);c.closePath();
+  g=c.createLinearGradient(0,L.feet,0,H);g.addColorStop(0,'#577a38');g.addColorStop(0.15,'#3f5c2a');g.addColorStop(1,'#2a3d1d');c.fillStyle=g;c.fill();
+  c.beginPath();c.moveTo(L.bank*0.82,w-1);c.quadraticCurveTo(L.bank*0.9,H*0.78,L.bank*0.55,H);c.lineTo(L.bank*0.6,H);c.quadraticCurveTo(L.bank*0.8,H*0.8,L.bank,w+2);c.closePath();c.fillStyle='#6b5034';c.fill();
+  c.strokeStyle='#6f8f3e';c.lineWidth=1.5;
+  for(let i=0;i<14;i++){const rx=4+i*(L.bank*0.75/14),rh=8+(i*7)%14;c.beginPath();c.moveTo(rx,L.feet-4);c.quadraticCurveTo(rx+2,L.feet-4-rh*0.6,rx+4+(i%3),L.feet-4-rh);c.stroke()}
+}
+
+function rodTip(t){
+  const th=M.theta/R2D;
+  const hx=L.sh[0]+L.ah*0.16+Math.sin(th)*L.ah*0.08,hy=L.sh[1]+L.ah*0.08-Math.cos(th)*L.ah*0.05;
+  let bend=-clamp(M.omega/1400,-0.35,0.35);
+  if(G.hook)bend=-0.45-Math.sin(t*9)*0.04;
+  const tip=[hx+L.rod*Math.sin(th+bend),hy-L.rod*Math.cos(th+bend)];
+  const mid=[hx+L.rod*0.55*Math.sin(th+bend*0.3),hy-L.rod*0.55*Math.cos(th+bend*0.3)];
+  return{hand:[hx,hy],tip,mid,th};
+}
+function linePts(t,tip){
+  const c=G.cast,pts=[];
+  if(G.hook){
+    const k=clamp((t-G.hook.t)/3,0,1),fx=lerp(G.hook.x,xFt(13),k*k)+Math.sin(t*7)*4;
+    for(let i=0;i<=16;i++){const s=i/16;pts.push([lerp(tip[0],fx,s),lerp(tip[1],L.water+2,s)+Math.sin(s*Math.PI)*8])}
+    return pts;
+  }
+  if(!c){for(let i=0;i<=12;i++){const s=i/12;pts.push([tip[0]+s*36,lerp(tip[1],L.water+1,Math.pow(s,0.6))])}return pts}
+  const d=c.d,e=d<0?0.16:0.03,v=[d*Math.cos(e),-Math.sin(e)],n=d>0?[v[1],-v[0]]:[-v[1],v[0]];
+  let Lft=c.L;if(c.delivered)Lft=lerp(c.L,c.Lf,ease((t-c.tDel)/0.45));
+  const Lpx=d>0?Math.max(24,xFt(Lft)-tip[0]):Lft*L.pxft*0.55;
+  let u=clamp((t-c.tStop)/c.unroll,0,1);u=1-Math.pow(1-u,1.6);
+  const a=u*Lpx,rem=Lpx-a,r=Math.min(c.w/2,rem/(2+Math.PI)),fly=Math.max(0,rem-Math.PI*r);
+  for(let i=0;i<=8;i++)pts.push([tip[0]+v[0]*a*i/8,tip[1]+v[1]*a*i/8]);
+  const F=[tip[0]+v[0]*a,tip[1]+v[1]*a],Cc=[F[0]+n[0]*r,F[1]+n[1]*r];
+  for(let i=1;i<=8;i++){const p=Math.PI*i/8;pts.push([Cc[0]-n[0]*r*Math.cos(p)+v[0]*r*Math.sin(p),Cc[1]-n[1]*r*Math.cos(p)+v[1]*r*Math.sin(p)])}
+  const G0=[F[0]+n[0]*2*r,F[1]+n[1]*2*r];
+  for(let i=1;i<=10;i++){const s=fly*i/10,tl=c.tail?-Math.pow(i/10,1.5)*(2*r+14):0;pts.push([G0[0]-v[0]*s+n[0]*tl,G0[1]-v[1]*s+n[1]*tl])}
+  const tFull=c.tStop+c.unroll;
+  for(const p of pts){
+    const k=Math.min(1,Math.abs(p[0]-tip[0])/Math.max(20,Lpx));
+    if(!c.delivered&&t>tFull){const ts=t-tFull;p[1]+=Math.min(H,0.5*420*ts*ts)*Math.pow(k,1.2)}
+    if(c.delivered&&t>c.tLay){const q=ease((t-c.tLay)/0.35)*Math.min(1,Math.abs(p[0]-tip[0])/60);p[1]=lerp(p[1],L.water+1,q)}
+    const gy=p[0]<L.bank?L.feet:L.water+1;if(p[1]>gy)p[1]=gy;
+  }
+  return pts;
+}
+function drawAngler(rt){
+  const c=ctx,ax=L.ax,fy=L.feet,h=L.ah,[sx,sy]=L.sh;
+  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(ax,fy+1,h*0.16,h*0.03,0,0,7);c.fill();
+  c.fillStyle='#3d4a3c';c.beginPath();c.roundRect(ax-h*0.09,fy-h*0.46,h*0.08,h*0.46,3);c.roundRect(ax+h*0.01,fy-h*0.46,h*0.08,h*0.46,3);c.fill();
+  c.fillStyle='#2e392e';c.fillRect(ax-h*0.1,fy-h*0.04,h*0.1,h*0.04);c.fillRect(ax+h*0.01,fy-h*0.04,h*0.1,h*0.04);
+  c.fillStyle='#4a5a46';c.beginPath();c.roundRect(ax-h*0.11,fy-h*0.56,h*0.22,h*0.14,4);c.fill();
+  c.fillStyle='#b89a5e';c.beginPath();c.roundRect(ax-h*0.12,fy-h*0.82,h*0.24,h*0.3,6);c.fill();
+  c.fillStyle='#9a7f48';c.fillRect(ax-h*0.12,fy-h*0.82,h*0.06,h*0.3);
+  c.fillStyle='#e2b58c';c.beginPath();c.arc(ax+h*0.01,fy-h*0.89,h*0.075,0,7);c.fill();
+  c.fillStyle='#5b4b30';c.beginPath();c.ellipse(ax+h*0.01,fy-h*0.93,h*0.13,h*0.025,0,0,7);c.fill();
+  c.beginPath();c.roundRect(ax-h*0.06,fy-h*1.0,h*0.14,h*0.08,4);c.fill();
+  // arm
+  c.strokeStyle='#b89a5e';c.lineWidth=h*0.07;c.lineCap='round';c.beginPath();c.moveTo(sx,sy);c.lineTo(rt.hand[0],rt.hand[1]);c.stroke();
+  // rod
+  const th=rt.th;
+  c.strokeStyle='#c9a56b';c.lineWidth=5;c.beginPath();c.moveTo(rt.hand[0]-Math.sin(th)*h*0.1,rt.hand[1]+Math.cos(th)*h*0.1);c.lineTo(rt.hand[0]+Math.sin(th)*h*0.05,rt.hand[1]-Math.cos(th)*h*0.05);c.stroke();
+  c.strokeStyle='#2a1f16';c.lineWidth=2.4;c.beginPath();c.moveTo(rt.hand[0],rt.hand[1]);c.quadraticCurveTo(rt.mid[0],rt.mid[1],rt.tip[0],rt.tip[1]);c.stroke();
+  c.fillStyle='#e2b58c';c.beginPath();c.arc(rt.hand[0],rt.hand[1],h*0.04,0,7);c.fill();
+}
+function drawRise(t){
+  const T=G.target;if(!T)return;
+  const x=xFt(T.D),y=L.water+10;
+  for(let k=0;k<3;k++){const a=((t-T.born)*0.6+k/3)%1;ctx.strokeStyle=`rgba(255,255,255,${0.6*(1-a)})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(x,y,6+a*30,2+a*7,0,0,7);ctx.stroke()}
+  const ph=(t-T.born)%4;
+  if(ph<0.5){const q=Math.sin(ph/0.5*Math.PI);ctx.fillStyle='#2d3a2a';ctx.beginPath();ctx.ellipse(x,y-q*5,8,q*5,0,Math.PI,0);ctx.fill()}
+  ctx.font='600 14px Barlow,system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(10,25,20,.55)';
+  const label=`Rise · ${T.D} ft`,tw=ctx.measureText(label).width+14;
+  ctx.beginPath();ctx.roundRect(clamp(x-tw/2,4,W-tw-4),y-44,tw,22,11);ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillText(label,clamp(x,tw/2+4,W-tw/2-4),y-28);
+}
+function drawFish(t){
+  const h=G.hook;if(!h)return;
+  const k=clamp((t-h.t)/3,0,1),fx=lerp(h.x,xFt(13),k*k)+Math.sin(t*7)*4;
+  const jt=(t-h.t)%1.6,jumping=jt<0.7&&t-h.t<3;
+  const fy=jumping?L.water-Math.sin(jt/0.7*Math.PI)*36:L.water+6,ang=jumping?(jt/0.7-0.5)*1.6:0;
+  ctx.save();ctx.translate(fx,fy);ctx.rotate(ang);ctx.fillStyle=h.col;
+  ctx.beginPath();ctx.ellipse(0,0,16,5.5,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(23,-6);ctx.lineTo(23,6);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-2,2,12,2,0,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawSplash(t){
+  const s=G.splash;if(!s)return;const a=t-s.t;if(a>1.6)return;
+  for(let k=0;k<2;k++){const q=clamp((a-k*0.2)/1.4,0,1);ctx.strokeStyle=`rgba(255,255,255,${0.8*(1-q)})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(s.x,L.water+3,4+q*26,1.5+q*5,0,0,7);ctx.stroke()}
+}
+function drawDial(){
+  const r=Math.min(34,H*0.09),cx=W-r-16,cy=r+14;
+  ctx.fillStyle='rgba(12,28,22,.55)';ctx.beginPath();ctx.arc(cx,cy,r+8,0,7);ctx.fill();
+  const arc=(a0,a1,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(cx,cy,r,(a0-90)/R2D,(a1-90)/R2D);ctx.stroke()};
+  arc(-90,90,'rgba(255,255,255,.25)',2);arc(-50,-18,'#ff7a3d',5);arc(22,55,'#ff7a3d',5);
+  const dot=(th,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(cx+Math.sin(th/R2D)*r,cy-Math.cos(th/R2D)*r,4,0,7);ctx.fill()};
+  if(G.back)dot(G.back.stop,'#fff');if(G.fwd)dot(G.fwd.stop,'#fff');
+  const th=M.theta/R2D;ctx.strokeStyle='#d9f53a';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.sin(th)*(r-2),cy-Math.cos(th)*(r-2));ctx.stroke();
+  ctx.font='600 13px Barlow,system-ui,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('rod',cx,cy+r*0.55);
+}
+function drawHint(t){
+  if(!M.mode||G.state==='casting'||G.state==='delivering'||G.hook)return;
+  const txt=M.mode==='touch'?'Drag left to backcast, wait, then drag right':'Backcast, wait for the ding, cast forward';
+  ctx.font='600 15px Barlow,system-ui,sans-serif';const tw=ctx.measureText(txt).width+20,x=12,y=12;
+  ctx.fillStyle='rgba(12,28,22,.62)';ctx.beginPath();ctx.roundRect(x,y,Math.min(tw,W-24-90),28,14);ctx.fill();
+  ctx.fillStyle='#fff';ctx.textAlign='left';ctx.save();ctx.beginPath();ctx.rect(x,y,W-24-90,28);ctx.clip();ctx.fillText(txt,x+10,y+19);ctx.restore();
+}
+function draw(t){
+  if(!W)return;
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bg,0,0);ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawRise(t);drawSplash(t);
+  const rt=rodTip(t),pts=linePts(t,rt.tip);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+  ctx.strokeStyle='rgba(20,30,10,.35)';ctx.lineWidth=3.6;ctx.stroke();ctx.strokeStyle='#d9f53a';ctx.lineWidth=2;ctx.stroke();
+  const end=pts[pts.length-1];ctx.fillStyle='#ff7a3d';ctx.beginPath();ctx.arc(end[0],end[1],2.6,0,7);ctx.fill();
+  drawFish(t);drawAngler(rt);drawDial();drawHint(t);
+}
+
+/* ---------- HUD ---------- */
+const clock=th=>{let h=th>=0?12-th/30:12+(-th)/30;h=Math.round(h*2)/2;let hr=Math.floor(h);const m=h%1?'30':'00';if(hr>12)hr-=12;if(hr<=0)hr+=12;return`${hr}:${m}`};
+const col=s=>s>=0.75?'var(--good)':s>=0.45?'var(--mid)':'var(--bad)';
+function row(k,v,s){return`<span class="k">${k}</span><span class="v">${v}</span>`+(s==null?'':`<span class="bar"><i style="width:${Math.max(4,s*100)}%;background:${col(s)}"></i></span>`)}
+function card(title,st,isFwd){
+  if(!st)return`<h3>${title}</h3><p class="empty">Waiting for your ${title.toLowerCase()}…</p>`;
+  const pw=st.lumps?'hitch':st.f<0.42?'punched':`peak ${Math.round(st.f*100)}%`;
+  let pv;
+  if(st.pause!=null)pv=`${st.pause.toFixed(2)}/${st.unroll.toFixed(2)} s`;
+  else pv=isFwd&&G.state!=='casting'?'delivered':'waiting…';
+  return`<h3>${title}<span style="color:${col(total(st)/100)}">${total(st)}</span></h3><p class="pk">${Math.round(st.peak)}°/s peak</p>`+
+   `<div class="m">${row('Stop',clock(st.stop),st.sStop)}${row('Arc',`${Math.round(st.arc)}°/${Math.round(st.arcIdeal)}°`,st.sArc)}${row('Power',pw,st.sAcc)}${row('Crisp',`${Math.round(st.decel)} ms`,st.sCrisp)}${row('Pause',pv,st.sPause)}</div>`;
+}
+function tipFor(){
+  const cand=[];
+  for(const st of[G.back,G.fwd]){if(!st)continue;const back=st.dir<0;
+    cand.push([st.sStop,back?(st.stop<st.zone[0]?'Stop the backcast higher, around 1 o\'clock. Drifting back toward 3 drops the line behind you.':'Carry the backcast a little further, to about 1 o\'clock.'):(st.stop>st.zone[1]?'Stop the forward cast higher, near 10 o\'clock. A low stop drives the loop into the water.':'Push the forward cast a bit further, stopping near 10 o\'clock.')]);
+    cand.push([st.sArc,st.ar<1?'Lengthen your stroke. For this much power the arc is short, which throws tailing loops.':'Shorten your stroke. A wide arc opens the loop and wastes energy.']);
+    cand.push([st.sAcc,st.lumps?'Keep the acceleration continuous. There was a hitch mid-stroke.':'Don\'t punch at the start. Begin slowly and speed up steadily into the stop.']);
+    cand.push([st.sCrisp,'Make the stop crisp: squeeze the grip and stop dead. A soft stop makes a wide loop.']);
+    if(st.sPause!=null)cand.push([st.sPause,st.r<1?'Wait longer. Start the next stroke at the ding, once the line has straightened.':'Don\'t wait so long. The line starts falling; go at the ding.']);
+  }
+  if(!cand.length)return'Tip: speed up smoothly through the stroke, then stop dead. The ding tells you when the line has straightened.';
+  cand.sort((a,b)=>a[0]-b[0]);
+  return cand[0][0]>=0.85?'Tip: that was a clean stroke. Keep the same rhythm and add a little speed to reach further rises.':'Tip: '+cand[0][1];
+}
+function renderStats(){
+  $('stats').innerHTML=(G.target?`<span class="chip">Rise at ${G.target.D} ft</span>`:'<span class="chip">Playing a fish</span>')+
+   `<span class="stat">Score<b>${S.score}</b></span><span class="stat">Streak<b>${S.streak}</b></span><span class="stat">Fish<b>${S.hits}/${S.casts}</b></span><span class="stat">Best<b>${S.best} ft</b></span>`;
+}
+function renderAll(){
+  renderStats();
+  const m=$('msg'),sb=$('sub');
+  if(G.result){m.textContent=G.result.msg;m.className='msg '+G.result.kind;sb.textContent=G.result.sub||`Line needed ${G.carry} ft of carry.`}
+  else if(G.state==='casting'){m.textContent=G.prev&&G.prev.dir<0?'Backcast… wait for the ding':'Forward… hold still to deliver';m.className='msg';sb.textContent='Keep false casting, or hold still after a forward stop to let the fly land.'}
+  else{m.textContent='Make a backcast to start';m.className='msg';sb.textContent='Backcast, wait for the ding, then cast forward and stop. Hold still to let the fly land.'}
+  $('cardB').innerHTML=card('Backcast',G.back,false);
+  $('cardF').innerHTML=card('Forward cast',G.fwd,true);
+  $('tip').textContent=tipFor();
+}
+
+/* ---------- overlay / setup ---------- */
+const ov=$('ov'),panel=$('panel');
+const holdSvg=`<svg width="70" height="96" viewBox="0 0 70 96" aria-hidden="true"><rect x="22" y="6" width="26" height="52" rx="5" fill="#12261f"/><rect x="25" y="10" width="20" height="42" rx="2" fill="#5e8f9a"/><path d="M14 60c0-12 8-14 14-14h16c6 0 12 4 12 12v16c0 12-8 18-20 18S14 86 14 74z" fill="#e2b58c"/><path d="M35 4V-20" stroke="#ff7a3d" stroke-width="3" stroke-dasharray="4 4"/><path d="M35 6 30 0h10z" fill="#ff7a3d"/></svg>`;
+function startPanel(note){
+  panel.innerHTML=`<h2>Practise your cast</h2>
+   <div class="hold">${holdSvg}<p>Hold your iPhone in your casting hand like the rod's cork grip, top pointing up the rod. Each backcast and forward cast is timed and scored, and good casts catch fish.</p></div>
+   ${note?`<p class="warn">${note}</p>`:''}
+   <p>Use a wrist strap and give yourself room. Turn off silent mode to hear the stop clicks and the ding.</p>
+   <div class="btns"><button class="primary" id="goMotion" type="button">Use phone motion</button><button id="goTouch" type="button">Try with touch</button></div>`;
+  ov.hidden=false;
+  $('goMotion').onclick=startMotion;$('goTouch').onclick=startTouch;
+}
+function calText(txt,showBtn){
+  panel.innerHTML=`<h2>Calibrate</h2><div class="hold">${holdSvg}<p id="calP">${txt}</p></div><div class="btns">${showBtn?'<button class="primary" id="calSet" type="button">Set 12 o\'clock</button>':''}<button id="calCancel" type="button">Cancel</button></div>`;
+  if(showBtn)$('calSet').onclick=()=>{audio();C.buf=[];C.phase=1;$('calSet').disabled=true;$('calSet').textContent='Hold still…'};
+  $('calCancel').onclick=()=>{C.phase=0;startPanel()};
+}
+function showCal(){C.phase=0;ov.hidden=false;calText('Grip the phone like the rod with the top pointing straight up (12 o\'clock), then tap the button and keep it still for a moment.',true)}
+function closeOv(){ov.hidden=true;renderAll()}
+async function startMotion(){
+  audio();
+  try{
+    if(typeof DeviceMotionEvent==='undefined')throw new Error('none');
+    if(typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw new Error('denied')}
+  }catch(err){
+    let embedded=false;try{embedded=window.self!==window.top}catch(_){embedded=true}
+    return startPanel(embedded?'This preview blocks the motion sensors. Open the page from its own web address in Safari on your iPhone to cast with motion, or try touch mode here.':
+      err.message==='denied'?'Motion access was denied. Close this Safari tab, open the page again, and tap Allow when asked.':'Motion sensors are not available here. Open this page directly in Safari on your iPhone, or try touch mode.')}
+  window.removeEventListener('devicemotion',onMotion);window.addEventListener('devicemotion',onMotion);
+  M.got=false;M.mode='motion';wake();showCal();
+  setTimeout(()=>{if(!M.got&&M.mode==='motion'){window.removeEventListener('devicemotion',onMotion);M.mode=null;C.phase=0;startPanel('No motion data came through. Open this page from its own web address in Safari on your iPhone (embedded previews block the sensors), or try touch mode.')}},1600);
+}
+function startTouch(){audio();M.mode='touch';P.th=M.theta;closeOv()}
+let lock=null;
+async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&M.mode==='motion')wake()});
+
+$('btnSetup').onclick=()=>{if(M.mode==='motion')showCal();else startPanel()};
+const sndBtn=$('btnSound');
+const syncSnd=()=>{sndBtn.textContent=S.sound?'Sound on':'Sound off';sndBtn.setAttribute('aria-pressed',S.sound)};
+sndBtn.onclick=()=>{S.sound=!S.sound;audio();syncSnd();persist()};
+const sc=$('scale');sc.value=S.scale;$('scaleV').textContent=S.scale.toFixed(2)+'×';
+sc.oninput=()=>{S.scale=+sc.value;$('scaleV').textContent=S.scale.toFixed(2)+'×';persist()};
+$('btnReset').onclick=()=>{S.best=0;S.total=0;S.score=0;S.streak=0;S.hits=0;S.casts=0;persist();renderAll()};
+
+/* ---------- loop ---------- */
+let lastF=now();
+function frame(){
+  const t=now(),dt=clamp(t-lastF,0.001,0.05);lastF=t;
+  if(M.mode==='touch'){const om=(P.th-M.theta)/dt;M.omega=M.omega*0.65+om*0.35;M.theta=P.th;feed(t,M.theta,M.omega)}
+  else if(!M.mode||(M.mode==='motion'&&!M.cal)){M.theta=15+Math.sin(t*0.8)*4;M.omega=0}
+  update(t);draw(t);requestAnimationFrame(frame);
+}
+function start(d){
+  if(d&&typeof d.score==='number')Object.assign(S,{score:d.score,streak:d.streak||0,hits:d.hits||0,casts:d.casts||0});
+  syncSnd();newTarget();renderAll();startPanel();resize();requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>({score:S.score,streak:S.streak,hits:S.hits,casts:S.casts}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
